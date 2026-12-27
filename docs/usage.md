@@ -145,16 +145,23 @@ API reference: [dicomtrolley.rad69][]
 
 ### WADO-RS
 ```python
-searcher = WadoRS(session=requests.session(), url="https://server/wadors")
+downloader = WadoRS(session=requests.session(), url="https://server/wadors", timeout=(3, 60))
 ```
 [WADO-RS](https://www.dicomstandard.org/using/dicomweb/retrieve-wado-rs-and-wado-uri/)
-to download full DICOM datasets
+downloads full DICOM datasets.
+
+Both WADO-RS downloaders accept a [Requests timeout](https://requests.readthedocs.io/en/latest/user/advanced/#timeouts)
+in seconds. Pass one number for both timeouts or a `(connect, read)` pair.
+The read timeout limits the wait between bytes. A complete download can take longer.
+Omit `timeout` to keep the session's behavior. Requests has no timeout by default.
  
 API reference: [dicomtrolley.wado_rs.WadoRS][]
 
 ### WADO-RS Metadata
 ```python
-searcher = WadoRSMetadata(session=requests.session(), url="https://server/wadors")
+from dicomtrolley.wado_rs import WadoRSMetaData
+
+downloader = WadoRSMetaData(session=requests.session(), url="https://server/wadors", timeout=30)
 ```
 [WADO-RS](https://www.dicomstandard.org/using/dicomweb/retrieve-wado-rs-and-wado-uri/)
  to download metadata-only. This means all DICOM elements except for PixelData.
