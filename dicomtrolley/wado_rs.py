@@ -33,11 +33,22 @@ from dicomtrolley.logs import get_module_logger
 logger = get_module_logger("wado_rs")
 
 
+def _get_stream(session, uri, timeout):
+    # Omit the keyword by default so custom sessions keep their own timeout.
+    options = {} if timeout is None else {"timeout": timeout}
+    return session.get(url=uri, stream=True, **options)
+
+
 class WadoRS(Downloader):
     """A connection to a WADO-RS endpoints for downloading full datasets"""
 
     def __init__(
-        self, session, url, http_chunk_size=5242880, request_per_series=True
+        self,
+        session,
+        url,
+        http_chunk_size=5242880,
+        request_per_series=True,
+        timeout=None,
     ):
         """
         Parameters
@@ -54,12 +65,16 @@ class WadoRS(Downloader):
             If true, split requests per series when downloading. If false,
             request all instances at once. Splitting reduces load on server.
             defaults to True.
+        timeout: float or tuple of float, optional
+            Timeout in seconds for each GET, as a single value or a
+            (connect, read) pair. By default the session controls timeouts.
         """
 
         self.session = session
         self.url = url
         self.http_chunk_size = http_chunk_size
         self.request_per_series = request_per_series
+        self.timeout = timeout
 
     def datasets(self, objects: Sequence[DICOMDownloadable]):
         """Retrieve each instance
@@ -107,10 +122,7 @@ class WadoRS(Downloader):
         """
         uri = self.wado_rs_instance_uri(downloadable.reference())
         logger.debug(f"Calling {uri}")
-        response = self.session.get(
-            url=uri,
-            stream=True,
-        )
+        response = _get_stream(self.session, uri, self.timeout)
 
         return self.parse(response)
 
@@ -210,7 +222,7 @@ class WadoRS(Downloader):
 class WadoRSMetaData(Downloader):
     """A connection to WADO-RS to download only metadata, no PixelData"""
 
-    def __init__(self, session, url):
+    def __init__(self, session, url, timeout=None):
         """
         Parameters
         ----------
@@ -219,10 +231,14 @@ class WadoRSMetaData(Downloader):
         url: str
             WADO-RS endpoint, including protocol and port. Like
             https://server:8080/wado
+        timeout: float or tuple of float, optional
+            Timeout in seconds for each GET, as a single value or a
+            (connect, read) pair. By default the session controls timeouts.
         """
 
         self.session = session
         self.url = url
+        self.timeout = timeout
 
     def datasets(self, objects: Sequence[DICOMDownloadable]):
         """Retrieve each instance
@@ -306,10 +322,7 @@ class WadoRSMetaData(Downloader):
         """
         uri = self.wado_rs_instance_uri(downloadable.reference())
         logger.debug(f"Calling {uri}")
-        response = self.session.get(
-            url=uri,
-            stream=True,
-        )
+        response = _get_stream(self.session, uri, self.timeout)
         response_parsed = json.loads(response.text)
         logger.debug(
             f"Received {len(response_parsed)} metadata results. Parsing."

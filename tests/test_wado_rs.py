@@ -2,6 +2,7 @@ import re
 from unittest.mock import Mock
 
 import pytest
+from requests.exceptions import Timeout
 from requests_toolbelt import MultipartEncoder
 
 from dicomtrolley.core import (
@@ -28,6 +29,24 @@ from tests.mock_responses import (
 def a_wado_rs(a_session):
     """A basic WADO-RS module that you can query"""
     return WadoRS(session=a_session, url=MockUrls.WADO_RS_URL)
+
+
+@pytest.mark.parametrize("downloader", [WadoRS, WadoRSMetaData])
+@pytest.mark.parametrize(
+    "options", [{}, {"timeout": 10}, {"timeout": (3, 60)}]
+)
+def test_download_timeout(downloader, options):
+    session = Mock()
+    session.get.side_effect = Timeout
+    client = downloader(session, MockUrls.WADO_RS_URL, **options)
+    series = SeriesReference(study_uid="1", series_uid="2")
+
+    with pytest.raises(Timeout):
+        list(client.datasets([series]))
+
+    session.get.assert_called_once_with(
+        url=client.wado_rs_instance_uri(series), stream=True, **options
+    )
 
 
 @pytest.mark.parametrize(
